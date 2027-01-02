@@ -579,7 +579,7 @@ const touchVisit = () =>
 async function backFromOnline() {
   const p = await touchVisit();
   p.goOnline();
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   return p;
 }
 
@@ -658,7 +658,7 @@ function pickOnlineAndLeave(p: BareGame): void {
   game.setMode('melee');
   game.seating.stepBudget(PLAYER_1, -1);
   p.press('KeyS');
-  game.leaveOnline();
+  game.goingOnline.leave();
 }
 
 test('what is picked online is neither kept nor remembered', async () => {
@@ -683,7 +683,7 @@ test('Cancel in Play online leaves the picks as they were', async () => {
   game.choose(PLAYER_2, 'red_marlin');
   game.choosePilot(PLAYER_2, 'human');
   game.lobby.open();
-  game.leaveOnline();
+  game.goingOnline.leave();
   const { ship, human } = game.picks[1];
   assert.deepEqual({ ship, human }, { ship: 'red_marlin', human: true });
 });

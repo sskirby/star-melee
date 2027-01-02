@@ -578,7 +578,7 @@ test.describe('on the smallest phone that we support', () => {
       k.homeHint = true;
       k.startMatch();
       const { world } = k;
-      k.connectOnline(window.silentLink(), 0 as PlayerNumber, 'ABCDEF');
+      k.goingOnline.connect(window.silentLink(), 0 as PlayerNumber, 'ABCDEF');
       define(k.online!, {
         rtt: 38,
         paused: true,
@@ -606,7 +606,7 @@ test.describe('on the smallest phone that we support', () => {
     page.evaluate(
       ([mode, spectator]) => {
         const k = window.starMelee;
-        k.connectOnline(window.silentLink(), spectator, 'TEST');
+        k.goingOnline.connect(window.silentLink(), spectator, 'TEST');
         const watching = k.online!;
         k.online = null;
         k.setMode(mode);

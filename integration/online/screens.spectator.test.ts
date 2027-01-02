@@ -71,7 +71,7 @@ async function watchingGauntlet() {
 /** The same once the guest has left. */
 async function guestGoneFromSpectator() {
   const m = await watchingRematch();
-  m.r.guest.leaveOnline();
+  m.r.guest.goingOnline.leave();
   m.r.settle();
   return m;
 }
@@ -210,7 +210,7 @@ test('when the guest leaves, a spectator is told, aloud too, and offered their p
 
 test('when the host leaves, the game is over for a spectator', async () => {
   const { p, game, r } = await guestGoneFromSpectator();
-  r.host.leaveOnline();
+  r.host.goingOnline.leave();
   r.settle();
   p.assertSays('toast', 'The host left');
   assert.equal(game.online, null);

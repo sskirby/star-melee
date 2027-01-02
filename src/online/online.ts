@@ -18,7 +18,7 @@
 // one before quit (loseGuestForGood), so nothing of the last game reaches the next. When the host leaves,
 // everyone's game is over.
 //
-// A fight or its result stays on screen when the other side goes (Game.stayBehind), until the player moves
+// A fight or its result stays on screen when the other side goes (GoingOnline.stayBehind), until the player moves
 // on. The host's room is open again meanwhile: whoever joins finds it in the picker, or on the result screen.
 //
 // A guest whose page reloads, or whose connection is lost, in the middle of a match gets the match back. The host
@@ -52,7 +52,7 @@
 // plays it to its end, if protocol and config are the same, as a reload of the host's would lose it: the host's
 // snapshots put right whatever goes differently. Whoever is ready for another match is told then.
 
-import { clearReady } from '../melee/player-pick.ts';
+import { clearReady, type PlayerPick } from '../melee/player-pick.ts';
 import { playerByNumber } from '../match/flyers.ts';
 import { loadConfig } from '../config/config.ts';
 import { unpackInput } from '../replay/packed-input.ts';
@@ -81,7 +81,7 @@ import { Fight } from '../sim/fight.ts';
 import { WorldFullError, type World } from '../sim/world/world.ts';
 import { OURS, type Side, starters, TEAMS, THEIRS } from '../sim/world/sides.ts';
 import { playerIds, seatNames, shipOf } from '../sim/world/seats.ts';
-import { resultOf } from '../fight-setup/teams.ts';
+import { resultOf, type DuelResult } from '../fight-setup/teams.ts';
 import { isInt, isNum } from '../maths/util.ts';
 import { cleanName } from '../settings/player-name.ts';
 import { isMode, isOnlineMode, type Mode, type MatchMode } from '../config/modes.ts';
@@ -89,10 +89,8 @@ import { CoopRun } from '../gauntlet/coop.ts';
 import { LAST_TEAM, type GoalChoice } from '../melee/goals.ts';
 import type { MissionChoice } from '../fight-setup/missions.ts';
 import type { RoomToReopen } from '../match/choices.ts';
-import type { Leaving } from '../match/match-flow.ts';
 import { fingerprintOf, rulesetOf, sameRules, type Ruleset } from '../match/ruleset.ts';
 import type { OnlineGame } from './online-game.ts';
-import type { PlayerPick } from '../melee/player-pick.ts';
 import type { DayRun } from '../leaderboard/day.ts';
 import { MELEE_SEATS, MELEE_SIDES, sidesOf, type MeleeSides } from '../melee/melee-seating.ts';
 import { OnlineMatch } from './online-match.ts';
@@ -114,7 +112,6 @@ import { isTakeoverNews, newsLine, type TakeoverNews } from './takeover-news.ts'
 import { OnlineGauntlet } from './online-gauntlet.ts';
 import { MeleeRoom, START_PATIENCE, checkSeats, type SavedSeat } from './melee.ts';
 import { checkFleets, type SideFleet } from '../melee/fleets.ts';
-import type { DuelResult } from '../fight-setup/teams.ts';
 import { checkTally, forThese, NO_TALLY, packTally, unpackTally, type Tally } from '../match/tally.ts';
 import type { Difference } from '../replay/fight-report.ts';
 import type { Recording } from '../replay/replay.ts';
@@ -130,6 +127,7 @@ import {
   type PlayerNumber,
   SPECTATOR,
 } from '../config/players.ts';
+import type { Leaving } from '../match/going-online.ts';
 
 /** A match that the host has sent as it stands (`match`), checked: see checkSentMatch. */
 interface SentMatch {
@@ -835,11 +833,11 @@ export class OnlineSession {
     this.note('coming-back');
     this.close(true);
     if (g.state === 'over') {
-      g.stayBehind(reason, { ...this.mayReturn, returns: true });
+      g.goingOnline.stayBehind(reason, { ...this.mayReturn, returns: true });
       g.lobby.comeBackBehind(this.code, { closed, seconds });
       return;
     }
-    g.leaveOnline({ keepInvite: true });
+    g.goingOnline.leave({ keepInvite: true });
     if (closed) g.lobby.waitForReload(this.code, reason);
     else g.lobby.comeBack(this.code);
   }
@@ -848,7 +846,7 @@ export class OnlineSession {
   private strandedByHost(reason: string, closed: boolean): void {
     const returns = !!this.link.token && !!this.game.config.net.rejoinSeconds;
     this.close(returns);
-    this.game.stayBehind(reason, { ...this.mayReturn, returns });
+    this.game.goingOnline.stayBehind(reason, { ...this.mayReturn, returns });
     if (!returns) return;
     countEvent('online/coming-back');
     this.note('coming-back');
@@ -1068,11 +1066,11 @@ export class OnlineSession {
     const g = this.game;
     if (!this.hostMovedOn()) return; // the ending may be here already, though this screen has not played up to it
     if (!g.showsMatch) {
-      g.leaveOnline({ reason, ...may });
+      g.goingOnline.leave({ reason, ...may });
       return;
     }
     this.close();
-    g.stayBehind(reason, may);
+    g.goingOnline.stayBehind(reason, may);
   }
 
   /**
@@ -1094,7 +1092,7 @@ export class OnlineSession {
     clearInterval(this.pingTimer);
     const room = new OnlineSession(g, this.link, HOST, this.code);
     room.takeOver(this);
-    g.keepRoom(room, reason, broker, stay && g.showsMatch);
+    g.goingOnline.keepRoom(room, reason, broker, stay && g.showsMatch);
     room.sightChanged(); // (only the game's own session says anything)
   }
 
@@ -1234,7 +1232,10 @@ export class OnlineSession {
       console.error(err);
       if (this.game.online !== this) return false; // it left the game before it went wrong: counted then, if need be
       this.reportBadWorld(err, 'play');
-      this.game.leaveOnline({ reason: 'Something went wrong in the online game, so it ended.', ...this.mayReturn });
+      this.game.goingOnline.leave({
+        reason: 'Something went wrong in the online game, so it ended.',
+        ...this.mayReturn,
+      });
       return false;
     }
   }
@@ -1674,7 +1675,7 @@ export class OnlineSession {
     const reason = `${this.watching ? 'The host' : this.opponent}'s game sent far too many messages, so you left it.`;
     if (this.gauntlet.inRun)
       this.endHere(reason); // (which this player can fly on alone)
-    else this.game.leaveOnline({ reason });
+    else this.game.goingOnline.leave({ reason });
   }
 
   /**
@@ -2061,7 +2062,7 @@ export class OnlineSession {
           : `You and ${them} are running different versions of the game (or of its config files). Reload the page to join again. If that doesn't help, the host has to reload it too, and host again.`;
     reportJoinFailure(this.role, new JoinError('hello', why, reason));
     this.note('connecting-failed', { reason: `hello-${why}` });
-    this.game.leaveOnline({ reason, reload: why === 'config', ...this.mayReturn });
+    this.game.goingOnline.leave({ reason, reload: why === 'config', ...this.mayReturn });
   }
 
   /** Guest or spectator: switch to what the host plays by, and say so. `changed`: we were already playing with an earlier one. */
@@ -2349,11 +2350,11 @@ export class OnlineSession {
       loadWorld(g.world!, state);
       return true;
     } catch (err) {
-      if (this.isHost) throw err; // (our own, from before a reload: MatchFlow.reopenOnline goes on without it)
+      if (this.isHost) throw err; // (our own, from before a reload: GoingOnline.reopen goes on without it)
       console.error(err);
       this.reportBadWorld(err, kind);
       const what = kind === 'load-match' ? 'the match' : 'the end of the match';
-      g.leaveOnline({ reason: `Could not load ${what} from the host.`, ...this.mayReturn });
+      g.goingOnline.leave({ reason: `Could not load ${what} from the host.`, ...this.mayReturn });
       return false;
     }
   }
@@ -2369,7 +2370,7 @@ export class OnlineSession {
   takeSeat(): void {
     const g = this.game;
     this.note('left', { reason: 'to-take-a-seat' });
-    g.leaveOnline({ ...this.mayReturn });
+    g.goingOnline.leave({ ...this.mayReturn });
     g.lobby.open(this.code);
     if (!this.askedForSeat) g.toast('The other player left, so you are joining to play.');
   }
@@ -3106,7 +3107,7 @@ function howTheyLeave({ closing, stopped }: Came<'bye'>): string {
   return stopped === true ? 'stopped-waiting' : 'left';
 }
 
-/** The mode to tell the other side. (connectOnline sees to it that it is one to play online.) */
+/** The mode to tell the other side. (GoingOnline.connect sees to it that it is one to play online.) */
 const matchMode = ({ mode }: Pick<OnlineGame, 'mode'>): MatchMode => (isOnlineMode(mode) ? mode : 'duel');
 
 /** The limit that the game went over, if that is what this error is about. */

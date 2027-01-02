@@ -49,7 +49,7 @@ async function running() {
 /** Someone to play online with who never answers. Returns the kinds of message they are sent. */
 function connect({ game }: BareGame, me: PlayerNumber): string[] {
   const sent: string[] = [];
-  game.connectOnline(
+  game.goingOnline.connect(
     {
       send: (m: { type: string }) => {
         sent.push(m.type);

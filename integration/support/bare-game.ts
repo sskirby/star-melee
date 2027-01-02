@@ -12,10 +12,9 @@
 //
 // The HUD's numbers aren't there: the game writes those to the page itself (src/ui/hud.ts). They,
 // what a button is connected to, focus, layout, styles, sound and touch need a browser: e2e/.
-import type { TestContext } from 'node:test';
+import { type TestContext, afterEach } from 'node:test';
 import { registerHooks } from 'node:module';
 import { readdir, readFile } from 'node:fs/promises';
-import { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { transformWithOxc } from 'vite';
 import { loadConfig } from '../../src/config/config.ts';
@@ -215,7 +214,7 @@ export class BareGame {
    * `sends`: hears what this side sends.
    */
   goOnline(me = HOST, sends: (m: NetMessage) => void = () => {}): void {
-    this.game.connectOnline({ send: sends, close() {}, onMessage() {}, onClose() {} }, me, 'TEST');
+    this.game.goingOnline.connect({ send: sends, close() {}, onMessage() {}, onClose() {} }, me, 'TEST');
   }
 
   /** Open the game again in the same browser, which remembers what it did. */
@@ -369,7 +368,7 @@ export class BareGame {
 let open: RealGame | null = null;
 
 function close(): void {
-  if (open?.online || open?.overlay === 'online') open.leaveOnline({ quiet: true });
+  if (open?.online || open?.overlay === 'online') open.goingOnline.leave({ quiet: true });
   clearTimeout(open?.toastTimer); // (or it would keep Node waiting)
   open?.gauntlet.leaderboard.stop(); // (as would this)
   open = null;

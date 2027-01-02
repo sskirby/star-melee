@@ -214,7 +214,7 @@ test('Esc still held after the wait was stopped leaves the room as it is', async
 test('the guest is told that the host stopped waiting for them', async () => {
   const { r } = await stoppedWaiting();
   r.settle();
-  const { reason } = r.guest.stranded!;
+  const { reason } = r.guest.goingOnline.stranded!;
   assert.ok(reason.includes('The host stopped waiting for you.'), reason);
 });
 

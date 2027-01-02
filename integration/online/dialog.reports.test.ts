@@ -65,14 +65,14 @@ test('a code that leads nowhere is told as a step', async () => {
 test('a join that the player gave up is told as a step', async () => {
   const p = await joining(),
     steps = stepsOf(p);
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   assert.deepEqual(steps, [['connecting-given-up', 'connect']]);
 });
 
 test('a host who gives up waiting is told as a step', async () => {
   const p = await hosting(),
     steps = stepsOf(p);
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   assert.deepEqual(steps, [['connecting-given-up', 'waiting']]);
 });
 
@@ -121,7 +121,7 @@ async function returning(): Promise<BareGame> {
 test('a guest who gives up getting back in is told as a step', async () => {
   const p = await returning(),
     steps = stepsOf(p);
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   assert.deepEqual(steps, [['not-back', 'given-up']]);
 });
 
@@ -178,9 +178,9 @@ async function openingRoom(): Promise<BareGame> {
 }
 
 const AS_WHOM: [string, () => Promise<BareGame>, (p: BareGame) => unknown, string][] = [
-  ['a host who gives up waiting', hosting, (p) => p.game.leaveOnline(), 'host'],
-  ['a player who gives up a join', () => joining(), (p) => p.game.leaveOnline(), 'guest'],
-  ['a guest who gives up getting back in', returning, (p) => p.game.leaveOnline(), 'guest'],
+  ['a host who gives up waiting', hosting, (p) => p.game.goingOnline.leave(), 'host'],
+  ['a player who gives up a join', () => joining(), (p) => p.game.goingOnline.leave(), 'guest'],
+  ['a guest who gives up getting back in', returning, (p) => p.game.goingOnline.leave(), 'guest'],
   ['a host whose room does not open', openingRoom, () => peerError('network'), 'host'],
   ['a player whose join fails', () => joining(), () => peerError('network'), 'guest'],
 ];
@@ -199,7 +199,7 @@ test("a spectator who can't get back in is told as one", async () => {
   p.game.lobby.watched = 'ABCDEF';
   p.game.lobby.comeBack('abcdef');
   await settle();
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   assert.deepEqual(roles, ['spectator']);
 });
 
@@ -207,7 +207,7 @@ test('a guest who is back in, and leaves later, did not give up', async () => {
   const p = await returning(),
     steps = stepsOf(p);
   await letIn(p, true);
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   assert.deepEqual(steps, [
     ['joined', 'came-back'],
     ['left', 'not-applicable'],
@@ -316,7 +316,7 @@ test('pressing Join again while a join is still trying is not giving up', async 
 test('Cancel while a join is still trying counts as giving up, once', async () => {
   const p = await joining();
   await join(p, 'abcdef');
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   await later(30_000);
   assert.deepEqual(counted, ['online/gave-up/join/connect']);
 });

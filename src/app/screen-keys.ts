@@ -28,18 +28,18 @@ export class ScreenKeys {
   readonly leaveSidePage = act(() => this.g.leaveSidePage());
   readonly closeEditor = act(() => this.g.closeEditor());
   readonly discardEdits = heldAct('closeEditor');
-  readonly cancelOnline = act(() => this.g.leaveOnline());
+  readonly cancelOnline = act(() => this.g.goingOnline.leave());
   /** Leave by the status line, outside a match (in one it has to be held). */
-  readonly hangUp = act(() => this.g.leaveOnline());
+  readonly hangUp = act(() => this.g.goingOnline.leave());
   /** End the pause, or close the box to leave from. */
   readonly resume = act(() => this.g.resume());
   readonly pause = act(() => this.g.pauseOrWait());
   readonly leave = heldAct('leave');
   readonly stopWaiting = heldAct('stopWaiting');
   readonly carryOn = act(() => this.g.online?.gauntlet.carryOn());
-  readonly waitForNext = act(() => this.g.waitForNext());
-  readonly rejoin = act(() => this.g.rejoinStranded());
-  readonly leaveStranded = act(() => this.g.leaveStranded());
+  readonly waitForNext = act(() => this.g.goingOnline.waitForNext());
+  readonly rejoin = act(() => this.g.goingOnline.rejoinStranded());
+  readonly leaveStranded = act(() => this.g.goingOnline.leaveStranded());
   readonly watchReplay = act(() => this.g.rewatch.watch());
   readonly watchHighlights = act(() => this.g.rewatch.watchHighlights());
   readonly skipHighlights = act(() => this.g.rewatch.skip());
@@ -157,13 +157,13 @@ export class ScreenKeys {
   private get screen(): KeyUse[] {
     const { g } = this,
       { current, rewatch } = g,
-      choosing = current && g.choosing && !g.stranded ? current : null;
+      choosing = current && g.choosing && !g.goingOnline.stranded ? current : null;
     return [
       // (Before the keys of controls.json, which may be the same: the buttons of a replay and of the campaign's map name these.)
       ...(rewatch.replay ? this.inReplay : []),
       ...(choosing?.keysFirst ? choosing.choosingUses() : []),
-      ...(g.stranded && !rewatch.replay ? this.onceStranded : []), // (in a replay, Esc goes back to the result first)
-      ...(g.enterCarriesOn && !g.stranded && !g.waitMenu
+      ...(g.goingOnline.stranded && !rewatch.replay ? this.onceStranded : []), // (in a replay, Esc goes back to the result first)
+      ...(g.enterCarriesOn && !g.goingOnline.stranded && !g.waitMenu
         ? [{ key: 'Enter', act: this.carryOn, tooSoon: g.dialogGrace > 0 }]
         : []),
       ...this.escape,
@@ -255,7 +255,8 @@ export class ScreenKeys {
 
   /** What Enter does once the other side is lost: carry on, wait for the next, go back to the room or leave. */
   private get goOnOnceStranded(): Act {
-    const { online, stranded } = this.g;
+    const { online } = this.g,
+      stranded = this.g.goingOnline.stranded;
     if (online?.gauntlet.mayCarryOn) return this.carryOn;
     if (online?.waiting) return this.waitForNext;
     return stranded?.rejoin ? this.rejoin : this.leaveStranded;

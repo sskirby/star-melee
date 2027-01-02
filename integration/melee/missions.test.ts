@@ -384,7 +384,7 @@ test("online a host who is left alone after a mission isn't told that nobody is 
   const r = await atTheKraken();
   lose(r.host.world!, THEIRS);
   r.runUntil(() => r.host.state === 'over', 'the mission is over');
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.equal(r.host.seating.crowd.length, 1);
   assert.notEqual(rematchCrowdNote(r.host as never), 'Everyone else has left.');

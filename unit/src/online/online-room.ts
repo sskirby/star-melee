@@ -186,7 +186,7 @@ export function standsStill(
   { waiting = false, keepInvite }: { waiting?: boolean; keepInvite?: boolean } = {},
 ) {
   assert.deepEqual(
-    [g.state, g.stranded, g.left, g.online!.waiting, g.online!.closed],
+    [g.state, g.goingOnline.stranded, g.left, g.online!.waiting, g.online!.closed],
     ['stopped', { reason, keepInvite }, null, waiting, !waiting],
   );
   assert.ok(g.world, 'the fight is still there');

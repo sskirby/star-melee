@@ -464,7 +464,7 @@ async function goOnlineAndCountPicks(page: Page) {
   await page.evaluate(() => {
     const sent: { type: string }[] = [];
     Object.assign(window, { sent });
-    window.starMelee.connectOnline(
+    window.starMelee.goingOnline.connect(
       {
         send: (m: { type: string }) => {
           sent.push(m);

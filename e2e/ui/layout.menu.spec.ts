@@ -436,7 +436,7 @@ onEachDevice(({ device, look, message }) => {
     await lookAtSidePages(page, '', 'with some room');
     await goOnline(page);
     await lookAtSidePages(page, ', online', 'nowhere');
-    await page.evaluate(() => window.starMelee.leaveOnline()); // (or the reload would open the room again)
+    await page.evaluate(() => window.starMelee.goingOnline.leave()); // (or the reload would open the room again)
     await page.reload();
     await page.waitForFunction(() => window.starMelee);
     await page.locator('#btn-online').click();

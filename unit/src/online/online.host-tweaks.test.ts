@@ -33,8 +33,8 @@ async function leftAfterPlaying(): Promise<Room> {
   const r = await underHostTweaks();
   r.ready();
   r.run(150);
-  r.watchers[0].leaveOnline();
-  r.guest.leaveOnline();
+  r.watchers[0].goingOnline.leave();
+  r.guest.goingOnline.leave();
   return r;
 }
 
@@ -299,7 +299,7 @@ test('whoever comes after the host saved something that its fingerprint leaves o
 
 test('tweaks the host saves while it waits for another player reach the spectators at once, and the next guest', async () => {
   const r = await watchedRoom();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   await hostSaves(r, width(3000));
   r.settleTo(() => r.host.online!.watcherCount === 1, 'the spectator has the tweaks');
@@ -312,7 +312,7 @@ test('tweaks the host saves while it waits for another player reach the spectato
 test('a spectator who comes to a host with tweaks just as the guest leaves gets to watch', async () => {
   const r = await room({ host: width(3000) });
   r.watch(await browser());
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settleTo(() => r.host.online!.watcherCount === 1, 'the spectator watches');
   assert.ok(r.watchers[0].online!.waiting);
 });

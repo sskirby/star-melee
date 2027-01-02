@@ -209,7 +209,7 @@ test('a run flown on with the computer ends as any other', async () => {
   assert.equal(host.state, 'playing');
   finishAlone(host, 0, 0);
   assert.deepEqual(
-    [host.state, host.stranded?.reason, host.online!.waiting, host.online!.gauntlet.mayCarryOn],
+    [host.state, host.goingOnline.stranded?.reason, host.online!.waiting, host.online!.gauntlet.mayCarryOn],
     ['over', 'Your partner lost the connection and did not come back.', true, false],
   );
   assert.deepEqual(
@@ -231,7 +231,7 @@ test('whoever watches a run lost with the computer wingman stays in the room', a
   const r = await carriedOn(),
     [watcher] = r.watchers;
   win(r, 0, 0);
-  assert.deepEqual([watcher.state, watcher.stranded], ['over', null]);
+  assert.deepEqual([watcher.state, watcher.goingOnline.stranded], ['over', null]);
 });
 
 test('a guest who is just on their way back as the computer loses the run for them joins again, as a newcomer', async () => {
@@ -260,7 +260,7 @@ for (const [when, between] of [
   const guestLeft = async () => {
     const r = await run();
     if (between) win(r, 9, 9);
-    r.guest.leaveOnline();
+    r.guest.goingOnline.leave();
     r.settle();
     return r;
   };
@@ -268,7 +268,7 @@ for (const [when, between] of [
   test(`a guest who leaves a run ${when} leaves the host the choice too`, async () => {
     const { host } = await guestLeft();
     assert.deepEqual(
-      [host.online!.seat!.whyQuit, host.online!.gauntlet.mayCarryOn, host.stranded],
+      [host.online!.seat!.whyQuit, host.online!.gauntlet.mayCarryOn, host.goingOnline.stranded],
       ['Your partner left the game.', true, null],
     );
   });

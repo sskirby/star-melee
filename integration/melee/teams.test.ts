@@ -8,8 +8,7 @@ import { allPaused, pause, addWatcher, roomOf } from '../../unit/src/online/onli
 import { browser, meet, type Room } from '../../unit/src/online/room.ts';
 import { parseLocalChoices } from '../../src/match/choices.ts';
 import { hashWorld } from '../../src/sim/netstate.ts';
-import type { Mesh, MeshBasicMaterial, Object3D, ShaderMaterial } from 'three';
-import { Color } from 'three';
+import { type Mesh, type MeshBasicMaterial, type Object3D, type ShaderMaterial, Color } from 'three';
 import type { Fight } from '../../src/sim/fight.ts';
 import type { Ship } from '../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../src/config/types.ts';
@@ -720,7 +719,7 @@ test('when a player leaves two teams the others are asked again, and nothing sta
   const r = await online(4);
   ready(r, [r.host, ...r.watchers]);
   assert.deepEqual(said(r), [true, false, true, true]);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.deepEqual(
     [r.host.state, sides(r.host), said(r)],
@@ -815,7 +814,7 @@ test('back from online play the teams of this keyboard are as they were', async 
   game.seating.setSides('teams');
   game.seating.rerollSide(BLUE_TEAM);
   r.settle();
-  game.leaveOnline();
+  game.goingOnline.leave();
   game.setMode('melee');
   assert.deepEqual([sides(game), shipsOf(game)], before);
 });
@@ -843,7 +842,7 @@ test('back from online play the two teams from before a look at PvE are as they 
     before = shipsOf(game);
   game.seating.setSides('pve');
   await meet<BareGame['game'], FakeGame>(game, await browser());
-  game.leaveOnline();
+  game.goingOnline.leave();
   game.setMode('melee');
   game.seating.setSides('teams');
   assert.deepEqual(shipsOf(game), before);
@@ -956,7 +955,7 @@ test('a person who comes in place of a computer joins its team', async () => {
 
 test('when a person goes no team is left empty', async () => {
   const r = await joinedInPlaceOfAComputer();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.deepEqual(r.host.seating.crowd.map((p) => p.side).toSorted(), [BLUE_TEAM, BLUE_TEAM, ORANGE_TEAM]);
 });

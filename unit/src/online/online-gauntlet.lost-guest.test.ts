@@ -218,7 +218,7 @@ test('a seat that could not be kept for the guest stays closed once the matchmak
 async function deadCodeAfterGoodbye() {
   const run = await withLobby(),
     { r } = run;
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r.hostLink.broker = 'gone';
   run.server('gone');
@@ -235,7 +235,7 @@ test('at the end of a run flown on with a dead room code, the host is told to ho
   host.online!.gauntlet.carryOn();
   finishAlone(host, 0, 0);
   assert.equal(
-    host.stranded!.reason,
+    host.goingOnline.stranded!.reason,
     'Your partner left the game. Your room code has stopped working too, so host again and send the new one.',
   );
 });

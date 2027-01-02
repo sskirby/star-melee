@@ -121,7 +121,7 @@ test("player 2's unfit name of another time is no matter with a wingman", async 
 
 test('there is no wingman online', async () => {
   const p = await menu();
-  p.game.connectOnline(
+  p.game.goingOnline.connect(
     { send() {}, close() {}, onMessage() {}, onClose() {} } as unknown as NetLink,
     PLAYER_1,
     'ABCDE',

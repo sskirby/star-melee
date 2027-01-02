@@ -781,7 +781,7 @@ export class Game extends MatchFlow {
   steerHighlight(): boolean {
     if (this.isPaused || this.waitMenu) this.pauseKeys();
     if (this.state === 'menu') this.menuKeys();
-    return this.choosing && !this.stranded && !!this.current?.choosingKeys();
+    return this.choosing && !this.goingOnline.stranded && !!this.current?.choosingKeys();
   }
 
   /** Either player moves the pause menu's highlight (or that of the box while waiting) with their up / down keys. */
@@ -1338,17 +1338,17 @@ export class Game extends MatchFlow {
     if (!this.online || this.online.gauntlet.alone) return; // (one who flies on alone has nobody to tell, and keeps the run)
     if (this.online.isGuest && this.online.inMatch) {
       this.online.close(true);
-      if (kept) this.leaveOnline({ keepInvite: true });
+      if (kept) this.goingOnline.leave({ keepInvite: true });
       return;
     }
     if (kept)
-      this.leaveStranded(); // (with the invite, if it still leads to a room we lost touch with)
+      this.goingOnline.leaveStranded(); // (with the invite, if it still leads to a room we lost touch with)
     else this.online.close(back);
   }
 
   /** The room that the next page may open again, if there is one. */
   private roomAfter(kept: boolean): RoomToReopen | null {
-    const before = this.stranded?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again;
+    const before = this.goingOnline.stranded?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again;
     if (before || kept) return before ?? null;
     return this.online ? this.online.roomToReopen : this.lobby.openRoom;
   }

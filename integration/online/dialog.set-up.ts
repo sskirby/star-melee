@@ -171,7 +171,7 @@ export function start({ config: { ships, net } }: Game): StartInfo {
 /** This player in an online game (as HOST, as PLAYER_2, who is the guest, or as SPECTATOR), and the other end of the connection. */
 export function connected(p: BareGame, me: PlayerNumber, code = 'ABCDEF') {
   const [link, other] = connection();
-  p.game.connectOnline(link, me, code);
+  p.game.goingOnline.connect(link, me, code);
   return {
     link,
     says: (m: object) => {

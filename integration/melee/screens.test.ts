@@ -487,7 +487,7 @@ test("in a free for all a player's ships say as much as a computer's: name, role
 });
 
 for (const [how, goes] of [
-  ['says goodbye', (g: FakeGame) => g.leaveOnline()],
+  ['says goodbye', (g: FakeGame) => g.goingOnline.leave()],
   ['just drops', (g: FakeGame) => g.online!.link.close()],
 ] as const) {
   test(`the host's status line drops the ping of a player who ${how}`, async () => {

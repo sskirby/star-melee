@@ -1,14 +1,14 @@
 // What happens around the fights: the picker, who is ready, starting and ending matches, pausing,
-// the result, going back to the menu, and joining and leaving online play. It draws and plays nothing and never
+// the result and going back to the menu (joining and leaving online play: src/match/going-online.ts). It draws and plays nothing and never
 // touches the page, so it runs in Node too, as many at a time as a test likes (unit/src/online/fakes/game.ts). The Game
 // (main.ts) is one of these with a page: it runs the clock, and draws and sounds what happens here.
 //
 // A rule about what may happen, or what it changes, goes here. What only a player sees or hears of it goes in
 // main.ts, called through one of the abstract methods if it can't wait for the next frame.
 
-import { clearReady } from '../melee/player-pick.ts';
+import { clearReady, type PlayerPick } from '../melee/player-pick.ts';
 import { AIPilot } from '../ai/ai.ts';
-import { leaveTrail, reportError } from '../telemetry/telemetry.ts';
+import { leaveTrail, type MatchStats } from '../telemetry/telemetry.ts';
 import {
   loadArena,
   loadLocalChoices,
@@ -18,7 +18,6 @@ import {
   saveName,
   type LocalChoices,
   type PlayerChoice,
-  type RoomToReopen,
 } from './choices.ts';
 import { resultCue, type ResultCue } from '../sim/fight-cues.ts';
 import {
@@ -42,14 +41,14 @@ import { holdText } from '../campaign/fight-words.ts';
 import { goalText } from '../melee/goals.ts';
 import type { GameMode } from './modes/mode.ts';
 import { type ResultFacts, resultFactsOf } from './result-facts.ts';
-import { DIALOG_GRACE_SECONDS, type BrokerState, type Link, type Lobby, type OnlineRoom } from './online-room.ts';
+import { DIALOG_GRACE_SECONDS, type Link, type Lobby, type OnlineRoom } from './online-room.ts';
 import { ReadyKeys } from './ready-keys.ts';
 import { rulesetOf, campaignIsTweaked, fightsAreTweaked, missionsAreTweaked, type Ruleset } from './ruleset.ts';
-import type { PlayerPick } from '../melee/player-pick.ts';
 import { isFilter, listShips, stepPick } from './picks.ts';
 import { isShipSort } from '../melee/ship-sort.ts';
 import { RELEASE, type Release } from '../browser/release.ts';
 import { packInput } from '../replay/packed-input.ts';
+import { GoingOnline } from './going-online.ts';
 import { Recording, type FightSetup } from '../replay/replay.ts';
 import { Fight } from '../sim/fight.ts';
 import { MAX_THINGS, type World, type WorldOptions } from '../sim/world/world.ts';
@@ -57,14 +56,13 @@ import { isSkill } from '../config/skill.ts';
 import { forThese, NO_TALLY, withResult, type Tally } from './tally.ts';
 import { type Seat, shipNumber, type ShipNumber } from '../sim/world/seats.ts';
 import { resultOf } from '../fight-setup/teams.ts';
-import type { MatchStats } from '../telemetry/telemetry.ts';
 import { newId } from '../maths/util.ts';
 import { MatchUsage, type FromPage, type SentMatch } from './match-usage.ts';
 import type { Ship, SimEvent } from '../sim/world/entities.ts';
 import type { ActionCue } from '../sound/audio.ts';
 import type { Keyboard } from '../settings/input.ts';
 import { type Controller, type Flyers, NOBODY, playerOf } from './flyers.ts';
-import { cleanName, NO_NAMES } from '../settings/player-name.ts';
+import { cleanName } from '../settings/player-name.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
 import type {
   ArenaRule,
@@ -82,7 +80,7 @@ import { chance, newSeed } from '../maths/chance.ts';
 import { readShipped } from '../config/shipped-config.ts';
 import { RANDOM_SHIP, SURPRISE } from '../config/reserved-ids.ts';
 import { fightTheme, hazardsWith, type FightSetting } from '../fight-setup/fight-setting.ts';
-import { BOTH_PLAYERS, HOST, PLAYER_1, PLAYER_2, type PlayerNumber, playerNumber } from '../config/players.ts';
+import { BOTH_PLAYERS, PLAYER_1, PLAYER_2, type PlayerNumber, playerNumber } from '../config/players.ts';
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a gauntlet run (also from the pause screen) or a campaign's map, leave an online fight by the status line (`hangUp`, apart from 'leave' as both buttons may be on a screen), give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a
@@ -122,20 +120,6 @@ export interface TweakInfo {
   tweaked?: number;
   tweaksOff?: boolean;
   saved?: number;
-}
-
-/** What a player may do about an online game that ended. */
-export interface Leaving {
-  /** The invite link still leads to the room. */
-  keepInvite?: boolean;
-  /** Reload: this copy of the game is an old one... */
-  reload?: boolean;
-  /** ...and it is the host's: the reload opens this room again. */
-  reopen?: RoomToReopen;
-  /** Wait for the host to reload, and join this room again. */
-  rejoin?: string;
-  /** We are trying to get back in by ourselves already (OnlineLobby.returnNote). */
-  returns?: boolean;
 }
 
 /** What else a fight starts with than who sits where. */
@@ -187,7 +171,7 @@ export abstract class MatchFlow {
   drawn: string[];
   mode: Mode = 'duel';
   /** What the melee's tab goes back to: a duel, or a melee of other sides. */
-  private lastFight: 'duel' | 'melee' = 'duel';
+  lastFight: 'duel' | 'melee' = 'duel';
   /** Who sits down for a melee, on which side and with what. */
   readonly seating = new MeleeSeating(this);
   /** Only touch has been used on this phone or tablet, and its one aiming stick flies one ship: only player 1 can be human. A key press shows that there is a keyboard. */
@@ -219,10 +203,13 @@ export abstract class MatchFlow {
   howTab: 'basics' | 'modes' = 'basics';
   /** The connection to the other browser, while playing online. */
   abstract online: OnlineRoom | null;
-  /** Seconds for which Esc still does nothing in the online dialog, after it came up unasked (keepRoom), nor any key for `stranded`. The dialog takes no focus then either. */
+  /**
+   * Seconds for which some presses don't count yet, as a screen or a button came up unasked (showUnasked, the online dialog, a match
+   * that was lost or has stalled): a key meant for what was there before does nothing. The online dialog takes no focus then either.
+   */
   dialogGrace = 0;
-  /** Online, the other side is lost (`reason`) but the fight, or its result, stays on screen until the player moves on. */
-  stranded: ({ reason: string } & Leaving) | null = null;
+  /** Going online, and what is left on screen once the other side is lost. */
+  readonly goingOnline = new GoingOnline(this);
   /** Online, while the match stands still: Esc has opened the box to leave from. */
   waitMenu = false;
   /** The highlighted pause-menu button: 0 Resume, 1 Quit to menu (or Leave online game). */
@@ -278,7 +265,7 @@ export abstract class MatchFlow {
 
   /** The host / join dialog. */
   abstract readonly lobby: Lobby;
-  /** A session of online play over this connection, for `online`. `me` as in connectOnline. */
+  /** A session of online play over this connection, for `online`. `me` as in GoingOnline.connect. */
   abstract newRoom(link: Link, me: PlayerNumber, code: string): OnlineRoom;
   /** The keys held down, and those pressed since the last frame. */
   abstract readonly keys: Pick<
@@ -689,7 +676,7 @@ export abstract class MatchFlow {
     saveArena(own.arena, own.custom);
   }
 
-  private showArena(arena: ArenaChoice): void {
+  showArena(arena: ArenaChoice): void {
     this.arena = arena;
     if (!isCustom(arena.hazards) && this.sidePage === 'customHazards') this.sidePage = null; // (that panel shows hazards picked one by one, which these aren't)
   }
@@ -860,7 +847,7 @@ export abstract class MatchFlow {
   showMenu() {
     if (this.state !== 'menu') for (const p of this.picks) p.filter = ''; // back from a fight: every ship is listed again
     this.endTracking('quit');
-    this.stranded = null;
+    this.goingOnline.stranded = null;
     this.waitMenu = false;
     this.enter(null);
     // Online, only this player goes back to the picker: the other may be ready already, and still is.
@@ -1388,7 +1375,7 @@ export abstract class MatchFlow {
 
   /** End the match early and go back to the picker (online: leave the game). */
   quitMatch() {
-    if (this.online) this.leaveOnline();
+    if (this.online) this.goingOnline.leave();
     else this.showMenu();
   }
 
@@ -1409,185 +1396,5 @@ export abstract class MatchFlow {
     this.waitMenu = !this.waitMenu;
     this.pauseChoice = 0;
     this.render();
-  }
-
-  // ---------------------------------------------------------------- online (see online.ts)
-
-  /** Both browsers are connected (OnlineLobby, or a test's fake link): start the session. `me` is HOST, PLAYER_2 or SPECTATOR. */
-  connectOnline(link: Link, me: PlayerNumber, code: string): void {
-    // (A host whose last guest left has a session waiting for this one, with the spectators.)
-    const isNew = !this.online?.waiting || this.online.link !== link,
-      melee = me === HOST && (isNew ? this.mode === 'melee' : this.online!.meleeNext),
-      gauntlet = this.gauntletGoesOnline;
-    if (isNew) this.newSession(link, me, code);
-    if (!isOnlineMode(this.mode) || (this.mode === 'gauntlet' && !gauntlet)) this.mode = 'duel';
-    this.lastFight = 'duel'; // (the same for everyone, also for a host who was waiting for this one)
-    const session = this.online!;
-    session.meleeNext = false;
-    const reading = this.state === 'over' && !!this.stranded;
-    if (reading) this.stranded = null;
-    session.begin();
-    if (session.isOver) return; // they have left already
-    // A host still reading the last result goes on with that: it says that someone is in the picker.
-    if (reading) {
-      session.sendPick();
-      this.render();
-    } else this.showMenu();
-    if (melee && this.online === session) this.setMode('melee'); // the host's mode is everyone's
-  }
-
-  /** Online a gauntlet is for two, so a run for one stays here. (By touch the menu has no other, and its open seat is for somebody online.) */
-  private get gauntletGoesOnline(): boolean {
-    return this.coop.isPicked || this.touchOnly;
-  }
-
-  private newSession(link: Link, me: PlayerNumber, code: string): void {
-    // (The seats of this keyboard are back on leaving, as the menu's own mode is: leaveOnline.)
-    this.seating.goOnline(me);
-    if (this.mode === 'melee') this.mode = 'duel';
-    if (me === PLAYER_2 && !this.online) this.giveNewGuestFirstShip();
-    this.online = this.newRoom(link, me, code);
-  }
-
-  /** A guest flies player 2's ship. If that is still a new player's first opponent, which is saved with any other change to the menu, they get a new player's own ship. */
-  private giveNewGuestFirstShip(): void {
-    if (this.pair[1].ship === this.firstChoice(PLAYER_2).ship) this.pair[1].ship = this.firstChoice(PLAYER_1).ship;
-  }
-
-  /**
-   * Host, after a reload: this room is open again. True if we are back in the match that was on in it. Else (there was none, or
-   * it can't go on) the room waits for a guest, as when one has left.
-   */
-  reopenOnline(link: Link, { code, token, game }: RoomToReopen): boolean {
-    const picked = this.mode === 'gauntlet' && !this.gauntletGoesOnline ? 'duel' : this.mode;
-    this.newSession(link, HOST, code);
-    try {
-      if (this.online!.restore(game, token)) return true;
-    } catch (err) {
-      console.error(err);
-      reportError(err, { where: 'online', role: 'host', kind: 'load-match' });
-    }
-    if (this.state !== 'menu') {
-      // it went wrong half-way
-      this.world = null;
-      this.showMenu();
-      this.setOverlay('online');
-    }
-    this.newSession(link, HOST, code);
-    this.online!.waitAgain(game, picked, token);
-    return false;
-  }
-
-  /**
-   * Host: the other player is lost for good (`reason`). `room` is the session for the next one, who can join with the
-   * same code. Wait for them in the online dialog, or `stay` with the fight or result on screen until the host moves on.
-   */
-  keepRoom(room: OnlineRoom, reason: string, broker: BrokerState, stay: boolean): void {
-    this.online = room;
-    this.notify(null);
-    this.showArena(loadArena().arena); // as on leaving
-    clearReady(this.picks);
-    this.lobby.reopen(room.link, room.code, reason, broker);
-    if (stay) {
-      this.stayBehind(reason);
-      room.syncView();
-      return;
-    }
-    // The dialog comes up unasked: a key meant for the match or the result screen must not press Cancel.
-    this.dialogGrace = DIALOG_GRACE_SECONDS;
-    this.waitForNext();
-  }
-
-  /** Host: to the online dialog, to wait for another player. */
-  waitForNext(): void {
-    const room = this.online;
-    this.world = null;
-    this.showMenu(); // on the spectators' screens too
-    if (room && this.online === room) this.setOverlay('online'); // (else the demo behind the menu could not be played, and we left)
-  }
-
-  /** The other side is lost (`reason`) while a fight or its result is on screen: leave it there, the fight at a standstill. */
-  stayBehind(reason: string, may: Leaving = {}): void {
-    this.endTracking('quit');
-    this.notify(null);
-    if (!may.keepInvite) this.dropInvite();
-    this.stranded = { reason, keepInvite: may.keepInvite, ...may };
-    this.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, as above
-    this.hold = null;
-    this.waitMenu = false;
-    if (this.state === 'playing') {
-      this.state = 'stopped';
-      this.silence();
-      this.holdSound(); // (paused no more: at once, as a page out of sight plays no frames, and may have someone's arrival to sound)
-      this.setOverlay('stopped');
-    } else this.render();
-  }
-
-  /** Host, still looking at the last match: nobody can join any more. Tell the spectators, and say so. */
-  roomLost(why: string): void {
-    this.online?.close();
-    if (this.stranded) this.stranded.reason += ` ${why}`;
-    this.render();
-  }
-
-  /** Leave online play; from what was left on screen when the other side went, the invite stays if it still leads there. */
-  leaveStranded(): void {
-    this.leaveOnline({ keepInvite: this.stranded?.keepInvite });
-  }
-
-  /** From what was left on screen: wait for the host, who has to reload, and join them again. */
-  rejoinStranded(): void {
-    const { reason, keepInvite, rejoin } = this.stranded!;
-    this.leaveOnline({ reason, keepInvite, rejoin });
-  }
-
-  /** Close the connection and go back to local play. `reason` is shown if the other side caused it. `keepInvite`: the game goes on, and the link we came by still leads there. */
-  leaveOnline({
-    reason,
-    quiet,
-    reload,
-    keepInvite,
-    reopen,
-    rejoin,
-  }: { reason?: string; quiet?: boolean } & Leaving = {}): void {
-    this.lobby.cancel();
-    this.notify(null);
-    if (!keepInvite) this.dropInvite();
-    const o = this.online;
-    if (o && !o.closed && !reason && !quiet) o.note('left'); // (quiet: the room is gone, which is told by itself)
-    this.online = null;
-    o?.close();
-    if (o) this.forgetRoom();
-    this.flyers = { ...this.flyers, crowd: null };
-    this.showArena(loadArena().arena); // the other player's pick was only for playing together
-    if (!quiet) this.world = null; // what is left of the match may be broken, and showMenu starts a demo
-    if (this.ruleset !== this.ownRuleset) {
-      this.useRuleset(this.ownRuleset);
-      if (quiet) this.startDemo();
-    }
-    if (o) this.campaign.read(); // (a host may have tweaked their own config)
-    if (quiet) {
-      this.render();
-      return;
-    }
-    this.restoreChoices(); // so was what the menu was set to
-    this.showMenu();
-    if (reason) this.sayWhyLeft(reason, { reload, reopen, rejoin });
-  }
-
-  /** What was the room's alone: the melee that it was set to, its seats, and the score against those in it. */
-  private forgetRoom(): void {
-    if (this.mode === 'melee') this.mode = 'duel'; // (what the menu was set to comes back with restoreChoices)
-    this.seating.bringBack();
-    this.tally = NO_TALLY;
-    this.flyers = { ...this.flyers, names: NO_NAMES };
-  }
-
-  /** Tell the player why the online game has ended, with what they may do about it. */
-  private sayWhyLeft(reason: string, { reload, reopen, rejoin }: Leaving): void {
-    if (reopen) this.lobby.askReload(reopen, reason);
-    else if (rejoin) this.lobby.waitForHost(rejoin, reason);
-    // A reason that asks for a reload (two versions of the game) offers one, and stays up long enough to read and press.
-    else this.toast(reason, reload ? 30000 : 6000, { offerReload: reload });
   }
 }

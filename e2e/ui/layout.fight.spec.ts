@@ -269,7 +269,7 @@ onEachDevice(({ device, look, soundOn, message }) => {
         .replace('{ship}', longest.name)
         .replace('{other}', longest.name)
         .replace('{killer}', longest.name);
-      g.stranded = { reason: 'The other player left the game. The room is closed.' };
+      g.goingOnline.stranded = { reason: 'The other player left the game. The room is closed.' };
       g.render();
     });
   /** The sound is off, and the key that turns it on has the longest name. */

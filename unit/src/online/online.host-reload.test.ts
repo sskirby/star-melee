@@ -185,8 +185,8 @@ async function keptFight() {
 
 test('a fight kept by a page with another protocol is not gone on with', async () => {
   const { r, kept, game, host } = await keptFight();
-  assert.equal(host.reopenOnline(r.hostLink, { ...kept, game: { ...game, v: PROTOCOL_VERSION - 1 } }), false);
-  host.leaveOnline();
+  assert.equal(host.goingOnline.reopen(r.hostLink, { ...kept, game: { ...game, v: PROTOCOL_VERSION - 1 } }), false);
+  host.goingOnline.leave();
 });
 
 test('a room that keeps no seat for anyone is open to all after a reload', async () => {
@@ -198,9 +198,9 @@ test('a fight that was kept broken leaves the host with the room', async () => {
   mock.method(console, 'error', () => {}, { times: 1 }); // (what is wrong with it)
   const { r, kept, game, host } = await keptFight();
   const broken = { ...game, match: { ...game.match, s: {} } };
-  assert.equal(host.reopenOnline(r.hostLink, { ...kept, game: broken }), false);
+  assert.equal(host.goingOnline.reopen(r.hostLink, { ...kept, game: broken }), false);
   assert.deepEqual([host.state, host.online!.waiting], ['menu', true]);
-  host.leaveOnline();
+  host.goingOnline.leave();
 });
 
 /** What may be kept in place of a fight, made from what was kept of a real one. */
@@ -215,9 +215,9 @@ const NONSENSE: [string, (game: object) => unknown][] = [
 for (const [what, nonsense] of NONSENSE) {
   test(`${what}, where the fight was kept, leaves the host with the room`, async () => {
     const { r, kept, game, host } = await keptFight();
-    assert.equal(host.reopenOnline(r.hostLink, { ...kept, game: nonsense(game) }), false);
+    assert.equal(host.goingOnline.reopen(r.hostLink, { ...kept, game: nonsense(game) }), false);
     assert.equal(host.online!.waiting, true);
-    host.leaveOnline();
+    host.goingOnline.leave();
   });
 }
 
@@ -232,7 +232,8 @@ test("whoever reads a result as the host's page closes goes on reading, and join
   const r = await playing();
   hostWins(r, [1], 'over');
   const { guest, watcher } = await reloaded(r);
-  for (const g of [guest, watcher]) assert.deepEqual([g.state, g.joining, g.stranded!.returns], ['over', 'TEST', true]);
+  for (const g of [guest, watcher])
+    assert.deepEqual([g.state, g.joining, g.goingOnline.stranded!.returns], ['over', 'TEST', true]);
 });
 
 test("a guest who has the host's ending, but has not played up to it, reads the result as the host's page closes", async () => {
@@ -251,7 +252,7 @@ test('a guest who is back while they read the result goes on reading, and can pl
   const { guest } = await reloaded(r);
   r.join(guest);
   r.settle();
-  assert.deepEqual([guest.state, guest.stranded], ['over', null]);
+  assert.deepEqual([guest.state, guest.goingOnline.stranded], ['over', null]);
   r.ready();
   assert.deepEqual([r.host.state, guest.state], ['playing', 'playing']);
 });
@@ -334,7 +335,7 @@ test('what the host has settled on between two fights outlasts the reload', asyn
 
 test('a host still reads that their partner left, not that the connection was lost', async () => {
   const r = await playing('gauntlet');
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   const said = r.host.online!.noWayBack;
   await reloaded(r);
@@ -571,7 +572,7 @@ for (const [what, spoil] of [
       game = kept.game as { seats: object[] };
     const { hostLink } = await room(),
       host = await browser();
-    assert.equal(host.reopenOnline(hostLink, { ...kept, game: { ...game, seats: spoil(game.seats) } }), false);
-    host.leaveOnline();
+    assert.equal(host.goingOnline.reopen(hostLink, { ...kept, game: { ...game, seats: spoil(game.seats) } }), false);
+    host.goingOnline.leave();
   });
 }

@@ -1,6 +1,5 @@
 // Shared helpers for the UI tests.
-import { test as base, expect } from '@playwright/test';
-import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { chanceSeed } from '../../unit/support/chance-seed.ts';
 import { exportTweaks } from '../../src/config/tweaks.ts';
 import type { NetLink } from '../../src/online/net.ts';
@@ -26,7 +25,7 @@ declare global {
      * `frames` can't be async: what comes after its first `await` would be painted.
      */
     unpainted(frames: () => void): void;
-    /** A link to other players who never say a word, for `connectOnline`. */
+    /** A link to other players who never say a word, for `goingOnline.connect`. */
     silentLink(): NetLink;
     /** Do these boxes lie over each other? */
     overlapping(a: DOMRect, b: DOMRect): boolean;
@@ -354,7 +353,7 @@ export async function destroy(page: Page, ship: number, { frames = 200 }: { fram
 export const goOnline = (page: Page, me = 0, code = 'TEST'): Promise<void> =>
   page.evaluate(
     ({ me, code }) => {
-      window.starMelee.connectOnline(window.silentLink(), me as PlayerNumber, code);
+      window.starMelee.goingOnline.connect(window.silentLink(), me as PlayerNumber, code);
     },
     { me, code },
   );

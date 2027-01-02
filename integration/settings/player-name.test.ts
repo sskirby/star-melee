@@ -311,7 +311,7 @@ test('a name from the last online game is gone from the fights here after it', a
     { hears, fight } = goOnline(p, PLAYER_1);
   hears({ type: 'name', who: 1, name: 'Sean' });
   fight();
-  game.leaveOnline();
+  game.goingOnline.leave();
   game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans: [true, false], seed: 1 });
   p.assertSays('hud', 'P1 ', 'P2 ');
   p.destroy(0);

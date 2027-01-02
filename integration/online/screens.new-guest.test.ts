@@ -44,6 +44,6 @@ test("back from a friend's room, a new player's opponent has its own ship again"
   const p = await openGame(),
     { ship } = p.game.picks[1];
   p.goOnline(PLAYER_2);
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   assert.equal(p.game.picks[1].ship, ship);
 });

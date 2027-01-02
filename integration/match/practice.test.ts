@@ -147,7 +147,7 @@ test('there is no target in the gauntlet: the computer flies against the player'
 /** Online, as the host, with a target picked before. */
 async function onlineAfterTarget(): Promise<BareGame> {
   const p = await targetPicked();
-  p.game.connectOnline(muteChannel(), PLAYER_1, 'ABCDE');
+  p.game.goingOnline.connect(muteChannel(), PLAYER_1, 'ABCDE');
   return p;
 }
 
@@ -159,7 +159,7 @@ test('there is no target in online play', async () => {
 
 test('the target is back after online play', async () => {
   const p = await onlineAfterTarget();
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   assert.deepEqual(pilots(p), ['human', 'target']);
 });
 

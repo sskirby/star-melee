@@ -115,7 +115,7 @@ test('a host out of sight as its guest leaves is known to be away, and to be bac
   r.host.hide();
   r.settle();
   assert.deepEqual(watcher.away, [true, true]);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.deepEqual(
     [watcher.away, r.host.online!.away],
@@ -160,7 +160,7 @@ async function readyUnseen(): Promise<Room> {
 async function cameUnseen() {
   const q = await room();
   q.host.hide();
-  q.guest.leaveOnline();
+  q.guest.goingOnline.leave();
   q.settle();
   const next = await browser();
   q.join(next);
@@ -204,7 +204,7 @@ test('the tab takes it back when the other changes ship', async () => {
 
 test('the tab takes it back when the other, ready, leaves', async () => {
   const q = await readyUnseen();
-  q.guest.leaveOnline();
+  q.guest.goingOnline.leave();
   q.settle();
   assert.deepEqual(q.host.notices, []);
 });
@@ -299,7 +299,7 @@ test('a sleeping phone is waited for longer than a silent player', async () => {
   const r = await phoneAsleep();
   const { awaySeconds, connectTimeoutSeconds } = r.host.config.net;
   r.pass(connectTimeoutSeconds);
-  assert.ok(!r.host.stranded);
+  assert.ok(!r.host.goingOnline.stranded);
   assert.ok(r.host.online!.givesUpIn! > awaySeconds - connectTimeoutSeconds - 2, `${r.host.online!.givesUpIn}`);
 });
 
@@ -308,7 +308,7 @@ test('a phone that wakes does not take the others for gone, and is then given th
   const { connectTimeoutSeconds } = r.host.config.net;
   r.pass(connectTimeoutSeconds);
   wakesAfter(r.guest, connectTimeoutSeconds);
-  assert.ok(!r.guest.stranded);
+  assert.ok(!r.guest.goingOnline.stranded);
   r.guestLink.loses = () => false;
   r.guest.hide(false);
   r.pass(2);

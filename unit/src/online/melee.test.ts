@@ -273,7 +273,7 @@ test('a mode asked for as the host changes it, or as a melee starts, changes not
 test('a player can ask for another mode once whoever joined first has left: they join again to play', async () => {
   const r = await melee(3),
     third = r.watchers[0];
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   third.setMode('duel');
   r.settle();
@@ -426,14 +426,14 @@ async function thirdLeft() {
   const r = await melee(5),
     [third, fourth, fifth] = r.watchers,
     mine = fourth.seating.crowd[3].team;
-  third.leaveOnline();
+  third.goingOnline.leave();
   r.settle();
   return { r, fourth, fifth, mine };
 }
 /** The same once the guest, the first to have joined, has left too. */
 async function guestLeftToo() {
   const m = await thirdLeft();
-  m.r.guest.leaveOnline();
+  m.r.guest.goingOnline.leave();
   m.r.settle();
   return m;
 }
@@ -539,7 +539,7 @@ test("a melee's computers are always ready, and the host flies them", async () =
 
 test('taking away the last computer that kept others waiting starts nothing by itself with nobody left to fight', async () => {
   const r = await melee(2);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r.host.online!.setReady();
   assert.equal(r.host.state, 'menu');
@@ -587,7 +587,7 @@ test('the computer flies for a player who lost the connection, and the others pl
 test('the computer flies for a player who leaves too', async () => {
   const r = await melee(3);
   ready(r);
-  r.watchers[0].leaveOnline();
+  r.watchers[0].goingOnline.leave();
   r.settle();
   assert.ok(r.host.seating.crowd[2].covered);
 });
@@ -756,7 +756,7 @@ test('back to duels: the first who joined plays, the others watch', async () => 
 
 test('back to duels with the first who joined gone: the next joins again to play', async () => {
   const r = await melee(4);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r.host.setMode('duel');
   r.settle();
@@ -809,7 +809,7 @@ test('who looked elsewhere before they had a seat is not taken for away once the
 test("adding a computer takes back the host's ready, which nobody was there to answer", async () => {
   const r = await melee(2);
   ready(r, [r.host]);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r.host.online!.melee!.addComputer();
   assert.deepEqual([r.host.state, r.host.seating.crowd[0].ready], ['menu', false]);
@@ -926,7 +926,10 @@ test('a player who comes back to a melee with another release plays it to the en
   onlyTheHostIsLeft(r);
   r.runUntil(() => r.host.state === 'over' && r.host.seating.crowd.length === 2, 'they have left');
   r.settle();
-  assert.ok(back.stranded!.reason.includes("The host's copy of the game is older than yours"), back.stranded!.reason);
+  assert.ok(
+    back.goingOnline.stranded!.reason.includes("The host's copy of the game is older than yours"),
+    back.goingOnline.stranded!.reason,
+  );
   const told = r.host.toastText!; // and so is the host, whose copy it is
   assert.ok(told.startsWith("Your copy of the game is older than C's") && told.includes('Reload the page'), told);
   assert.equal(names(r.host), 'AB');
@@ -1216,7 +1219,7 @@ test("the melee's tab means the same to a host who waited on a gauntlet as to th
   r.host.pickSides('free');
   r.host.setMode('gauntlet');
   r.settle();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r.join(await browser());
   r.settle();
@@ -1237,7 +1240,7 @@ test("after a room that went from a melee to a gauntlet, the melee's tab is back
   r.settle();
   r.host.setMode('gauntlet');
   r.settle();
-  guest.leaveOnline();
+  guest.goingOnline.leave();
   assert.deepEqual([guest.mode, guest.modeOf('melee')], ['gauntlet', 'duel']);
 });
 
@@ -1273,7 +1276,7 @@ test('whoever joined first floods the host with messages: only they are out', as
 
 test('leaving a melee leads back to the menu of duels', async () => {
   const r = await melee(2);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   assert.deepEqual([r.guest.mode, r.guest.seating.crowd.length], ['duel', 0]);
 });
 
@@ -1353,7 +1356,7 @@ test('somebody who takes the free place of the second player has a seat at once,
   const r = await melee(3),
     newcomer = await browser();
   r.host.setMode('duel');
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r.host.setMode('melee');
   r.settle();
@@ -1382,7 +1385,7 @@ test('of two players in one browser, one whose page died and is back before the 
   r.pass(3);
   assert.deepEqual([first.online!.me, second.online!.me], [2, 3]);
   end.loses = () => true; // the second page has died
-  r.guest.leaveOnline(); // and there is room for one more
+  r.guest.goingOnline.leave(); // and there is room for one more
   r.settle();
   const back = await again(r);
   r.pass(3);
@@ -1394,7 +1397,7 @@ test('of two players in one browser, one whose page died and is back before the 
 
 test('back to duels with a player whose page is back already on another connection: that one is offered the seat', async () => {
   const r = await melee(4);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r.ends[0].loses = () => true;
   const back = await again(r);
@@ -1406,7 +1409,7 @@ test('back to duels with a player whose page is back already on another connecti
 
 test('back to duels with the first who joined gone, and the room code dead: the host is told of nobody who comes', async () => {
   const r = await melee(3);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r.hostLink.broker = 'gone';
   r.host.setMode('duel');
@@ -1418,7 +1421,7 @@ test('back to duels with the first who joined gone, and the room code dead: the 
 test("back to duels with a second tab of a player's browser watching: the player is offered the seat, not that one", async () => {
   const r = await melee(5),
     [player] = r.watchers;
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   const tab = await again(r);
   r.pass(3);

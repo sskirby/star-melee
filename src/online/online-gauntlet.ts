@@ -76,7 +76,8 @@ export class OnlineGauntlet {
    */
   get mayCarryOn(): boolean {
     return (
-      this.inRun && (!!this.game.stranded || (!this.covered && (!!this.session.lostGuest || this.session.longStalled)))
+      this.inRun &&
+      (!!this.game.goingOnline.stranded || (!this.covered && (!!this.session.lostGuest || this.session.longStalled)))
     );
   }
 
@@ -184,7 +185,7 @@ export class OnlineGauntlet {
     this.session.close();
     g.lobby.cancel();
     g.coop.forgetKeys(); // (new pilots take over, maybe in the middle of a fight)
-    this.whyAlone = g.stranded?.reason ?? `Lost the connection to ${this.session.theOpponent}.`;
+    this.whyAlone = g.goingOnline.stranded?.reason ?? `Lost the connection to ${this.session.theOpponent}.`;
     this.alone = true;
     this.waitForNobody();
     this.setCovered(true);
@@ -201,7 +202,7 @@ export class OnlineGauntlet {
     session.away = [false, false];
     session.pace.goOn();
     session.match!.resumed = g.waitMenu = false;
-    g.stranded = null;
+    g.goingOnline.stranded = null;
   }
 
   /** The fight that is on goes on, with pilots of this page's own. */
@@ -247,7 +248,7 @@ export class OnlineGauntlet {
   fightOver(run: CoopRun): void {
     if (!this.covered || this.session.watching) return;
     if (!run.over) this.coverPick();
-    else if (this.alone) this.game.stayBehind(this.whyAlone);
+    else if (this.alone) this.game.goingOnline.stayBehind(this.whyAlone);
     else
       this.session.loseGuestForGood(
         this.session.seat?.whyQuit || `${this.session.opponent} lost the connection and did not come back.`,

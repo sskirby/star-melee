@@ -5,7 +5,7 @@
 import type { FromPage, SentMatch } from '../../../../src/match/match-usage.ts';
 import { OnlineLog, type NotedStep } from '../../../../src/online/online-log.ts';
 import { OnlineSession } from '../../../../src/online/online.ts';
-import { MatchFlow, type Leaving, type TweakInfo } from '../../../../src/match/match-flow.ts';
+import { MatchFlow, type TweakInfo } from '../../../../src/match/match-flow.ts';
 import type { PlayerPick } from '../../../../src/melee/player-pick.ts';
 import type { Channel, NetLink } from '../../../../src/online/net.ts';
 import type { BrokerState } from '../../../../src/match/online-room.ts';
@@ -14,10 +14,32 @@ import type { Fight } from '../../../../src/sim/fight.ts';
 import type { Release } from '../../../../src/browser/release.ts';
 import type { Config, Input } from '../../../../src/config/types.ts';
 import type { PlayerNumber } from '../../../../src/config/players.ts';
+import { GoingOnline, type Leaving } from '../../../../src/match/going-online.ts';
 
 const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
 
+/** Notes why an online game was left. */
+class NotedGoingOnline extends GoingOnline {
+  private readonly fake: FakeGame;
+
+  constructor(game: FakeGame) {
+    super(game);
+    this.fake = game;
+  }
+
+  connect(link: Channel, me: PlayerNumber, code: string): void {
+    this.fake.left = this.fake.awaiting = null;
+    super.connect(link, me, code);
+  }
+
+  leave(how: { reason?: string; quiet?: boolean } & Leaving = {}): void {
+    this.fake.left = how;
+    super.leave(how);
+  }
+}
+
 export class FakeGame extends MatchFlow {
+  readonly goingOnline = new NotedGoingOnline(this);
   online: OnlineSession | null = null;
   readonly onlineLog = new OnlineLog((step) => {
     this.steps.push(step);
@@ -136,16 +158,6 @@ export class FakeGame extends MatchFlow {
   showResult(): void {
     super.showResult();
     this.endings.push({ winner: this.world!.winner, crew: this.world!.ships.map((s) => s.crew) });
-  }
-
-  connectOnline(link: Channel, me: PlayerNumber, code: string): void {
-    this.left = this.awaiting = null;
-    super.connectOnline(link, me, code);
-  }
-
-  leaveOnline(how: { reason?: string; quiet?: boolean } & Leaving = {}): void {
-    this.left = how;
-    super.leaveOnline(how);
   }
 
   /** The player looks elsewhere, or (`hidden` false) back at the page. */

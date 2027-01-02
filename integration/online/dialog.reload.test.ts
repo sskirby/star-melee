@@ -207,7 +207,7 @@ test('a host whose friend has yet to join has the same room after a reload', asy
 
 test('a host who has left their room has none after a reload', async () => {
   const p = await hosting();
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   p.leave();
   assert.equal(keptRoom(p), null);
 });
@@ -375,7 +375,7 @@ test('a host who was not updated after all is waited for again', async () => {
 test('Cancel ends the wait for a host to reload', async () => {
   const p = await outdatedAgain();
   await later(2000);
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   await later(10_000);
   assert.equal(tries(), 5);
 });
@@ -385,9 +385,9 @@ async function waitRanOut() {
   const p = await outdatedAgain(),
     { game } = p;
   await later(2000);
-  game.leaveOnline();
+  game.goingOnline.leave();
   await later(10_000);
-  game.leaveOnline({ reason: 'Older.', rejoin: 'ABCDEF' });
+  game.goingOnline.leave({ reason: 'Older.', rejoin: 'ABCDEF' });
   game.lobby.back!.until = 0;
   await later(2000);
   await peerError('peer-unavailable');

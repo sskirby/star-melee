@@ -397,7 +397,7 @@ test('a tab out of sight no longer says that the partner is ready once they are 
 async function newPartner() {
   const r = inPicker(await room()),
     { host } = r;
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   host.hidden = true;
   r.join(await browser());

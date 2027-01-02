@@ -60,7 +60,7 @@ export function Over({ g }: GameProps) {
       </div>
       {Sides && <Sides g={g} />}
       {/* (Just above the big button, which stays in view: what pressing it did shows only here. So it can lie over the teams.) */}
-      {!g.stranded && (
+      {!g.goingOnline.stranded && (
         <Note
           className={cx(
             g.online &&
@@ -73,7 +73,7 @@ export function Over({ g }: GameProps) {
       )}
       <TakeSeat g={g} className="sticky bottom-0 z-1" />
       {/* (Named after the match that ended: online, the other player may have switched the mode since.) */}
-      {g.stranded ? (
+      {g.goingOnline.stranded ? (
         <StrandedButtons g={g} why />
       ) : (
         !g.spectating && (
@@ -105,7 +105,7 @@ export function Over({ g }: GameProps) {
         }
       >
         {/* (One button, so that it keeps the focus when the other player changes the next match.) */}
-        {!g.stranded && !g.spectating && (
+        {!g.goingOnline.stranded && !g.spectating && (
           <KeyButton
             id="btn-menu"
             big={!again}
@@ -137,7 +137,7 @@ export function Over({ g }: GameProps) {
 export function ReplayBar({ g }: GameProps) {
   const r = g.rewatch.replay;
   if (!r) return null;
-  const note = g.stranded ? strandedNote(g) : rematchNote(g);
+  const note = g.goingOnline.stranded ? strandedNote(g) : rematchNote(g);
   return (
     // (Above the online status line, and the buttons in the corner if the window is too narrow for both.)
     <div
@@ -206,7 +206,7 @@ export const HIGHLIGHT_NAMES: Readonly<Record<HighlightKind, string>> = {
 export function Highlights({ g }: GameProps) {
   const { reel, toldMoment: told } = g.rewatch;
   if (!reel) return null;
-  const note = g.stranded ? strandedNote(g) : rematchNote(g);
+  const note = g.goingOnline.stranded ? strandedNote(g) : rematchNote(g);
   return (
     // (On a phone in the corner opposite the buttons, as there it would cover much of the fight above them. Online that is the place of the status line.)
     <div

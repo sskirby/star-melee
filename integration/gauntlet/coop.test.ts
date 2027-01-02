@@ -721,18 +721,18 @@ const link = () => ({ send() {}, close() {} }) as unknown as NetLink;
 
 test('a gauntlet for two goes on into an online room, and is back on leaving', async () => {
   const { game } = await menuForTwo();
-  game.connectOnline(link(), PLAYER_1, 'TEST');
+  game.goingOnline.connect(link(), PLAYER_1, 'TEST');
   assert.equal(game.mode, 'gauntlet');
   assert.ok(game.coop.isPicked);
-  game.leaveOnline();
+  game.goingOnline.leave();
   assert.ok(game.coop.isPicked);
 });
 
 test('a gauntlet for one does not go on into an online room, and is back on leaving', async () => {
   const { game } = await menuForOne();
-  game.connectOnline(link(), PLAYER_1, 'TEST');
+  game.goingOnline.connect(link(), PLAYER_1, 'TEST');
   assert.equal(game.mode, 'duel');
-  game.leaveOnline();
+  game.goingOnline.leave();
   assert.equal(game.mode, 'gauntlet');
   assert.ok(!game.coop.isPicked);
 });

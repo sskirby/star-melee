@@ -64,7 +64,7 @@ test("an invite link's code stays in the address while its room is tried", async
 });
 
 test("Cancel takes an invite's code out of the address", async () => {
-  (await followedInvite()).game.leaveOnline();
+  (await followedInvite()).game.goingOnline.leave();
   assert.equal(address(), GONE);
 });
 

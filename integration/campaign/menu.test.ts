@@ -222,7 +222,7 @@ async function online() {
   const { p } = await campaign(),
     { game } = p;
   game.showMenu();
-  game.connectOnline({ send() {}, close() {} } as unknown as NetLink, PLAYER_1, 'TEST');
+  game.goingOnline.connect({ send() {}, close() {} } as unknown as NetLink, PLAYER_1, 'TEST');
   return { p, game };
 }
 
@@ -243,7 +243,7 @@ test("a host's tweaks count in the campaign after online play", async () => {
     ships = game.config.ships.filter((s) => s.id !== 'chrome_raider');
   game.setMode('campaign');
   play(p, { ...game.ownRuleset.rules, ships }); // as applyTweaks does
-  game.leaveOnline();
+  game.goingOnline.leave();
   assert.equal(game.mode, 'campaign');
   p.assertSays('campaign-panel', "doesn't fit");
 });

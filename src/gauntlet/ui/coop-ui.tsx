@@ -109,7 +109,7 @@ function choiceName(g: Game, run: CoopRun, i: PlayerNumber, index: number): stri
 }
 
 /** Whether the offers of player i are this browser's to pick from. */
-const mayChoose = (g: Game, i: PlayerNumber): boolean => !g.stranded && (!g.online || i === g.online.me);
+const mayChoose = (g: Game, i: PlayerNumber): boolean => !g.goingOnline.stranded && (!g.online || i === g.online.me);
 
 const TAKE_BACK = ' Pick the same again to change your mind.';
 
@@ -117,7 +117,7 @@ const TAKE_BACK = ' Pick the same again to change your mind.';
 function CoopBetween({ g }: GameProps) {
   const run = g.coop.run,
     { players } = g.config.controls,
-    plays = !g.spectating && !g.stranded;
+    plays = !g.spectating && !g.goingOnline.stranded;
   // (One who picks for both may steer with the arrows too.)
   useKeysTakeFocus(
     [...players, ...(run?.wingman ? g.steering : [])].flatMap((k) => [k.left, k.right, k.thrust, k.down, k.primary]),
@@ -128,7 +128,7 @@ function CoopBetween({ g }: GameProps) {
     which = pickText(run),
     hint = plays && (run.wingman ? wingmanHint(g, run) : togetherHint(g, run));
   return (
-    <Overlay id="gauntlet-between" bar={!!g.online && !g.stranded} dense tight>
+    <Overlay id="gauntlet-between" bar={!!g.online && !g.goingOnline.stranded} dense tight>
       <Won
         color={run.failed ? theirColor(g) : g.colors[0]}
         title={wonTitle(run)}

@@ -580,10 +580,10 @@ function noteNews(g: Game): string {
   // (A guest being taken back into a fight goes through every step of joining again and again: it is told once.)
   if (g.overlay === 'online') return g.lobby.back && !g.lobby.error ? g.lobby.back.why : g.lobby.status;
   if (g.overlay === 'menu') return g.spectating ? watchingNote(g) : '';
-  if (g.overlay === 'over' || g.replayed) return g.stranded ? strandedNote(g) : rematchNote(g);
+  if (g.overlay === 'over' || g.replayed) return g.goingOnline.stranded ? strandedNote(g) : rematchNote(g);
   const { betweenNote } = matchScreens(g);
   if (!isBetween(g) || !betweenNote) return '';
-  return g.stranded ? strandedNote(g) : betweenNote(g);
+  return g.goingOnline.stranded ? strandedNote(g) : betweenNote(g);
 }
 
 /** What Game.sidePage says. `wait`: as SidePage takes it. */

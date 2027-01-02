@@ -206,8 +206,8 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
   connect(): void {
     [this.hostLink, this.guestLink] = connection();
     this.links.push(this.hostLink, this.guestLink);
-    this.host.connectOnline(this.hostLink, PLAYER_1, 'TEST');
-    this.guest.connectOnline(this.guestLink, PLAYER_2, 'TEST');
+    this.host.goingOnline.connect(this.hostLink, PLAYER_1, 'TEST');
+    this.guest.goingOnline.connect(this.guestLink, PLAYER_2, 'TEST');
   }
 
   /** Someone takes the free seat in the host's room. */
@@ -218,8 +218,8 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     this.hostLink.other = this.guestLink;
     this.hostLink.closed = this.hostLink.seatFree = false;
     this.links.push(this.guestLink);
-    this.host.connectOnline(this.hostLink, PLAYER_1, 'TEST');
-    guest.connectOnline(this.guestLink, PLAYER_2, 'TEST');
+    this.host.goingOnline.connect(this.hostLink, PLAYER_1, 'TEST');
+    guest.goingOnline.connect(this.guestLink, PLAYER_2, 'TEST');
   }
 
   /** The guest, lost in the middle of a match, takes its seat again: from a page of its own, `guest`. */
@@ -234,7 +234,7 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     this.hostLink.closed = this.hostLink.kept = false;
     this.links.push(this.guestLink);
     this.host.online!.guestBack();
-    guest.connectOnline(this.guestLink, PLAYER_2, 'TEST');
+    guest.goingOnline.connect(this.guestLink, PLAYER_2, 'TEST');
   }
 
   /**
@@ -251,7 +251,7 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     this.hostLink.seatFree = true;
     this.links = [this.hostLink];
     this.watchers = [];
-    return host.reopenOnline(this.hostLink, kept);
+    return host.goingOnline.reopen(this.hostLink, kept);
   }
 
   /** Someone joins to watch. `heardFirst`: the host's first words arrive before their session begins. `token`: what they asked with. */
@@ -262,7 +262,7 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     this.watchers.push(watcher);
     assert.ok(this.hostLink.onSpectator!(hosts), 'the host takes them');
     if (heardFirst) while (hosts.deliver());
-    watcher.connectOnline(theirs, SPECTATOR, 'TEST');
+    watcher.goingOnline.connect(theirs, SPECTATOR, 'TEST');
     return theirs;
   }
 
@@ -380,7 +380,7 @@ export async function meet<H extends Player, G extends Player, W extends Player 
   const r = new Room<H, G, W>(host, guest);
   open.push(() =>
     r.all((g) => {
-      if (g.online) g.leaveOnline();
+      if (g.online) g.goingOnline.leave();
     }),
   );
   r.settleTo(

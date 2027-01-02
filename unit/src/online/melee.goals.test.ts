@@ -149,7 +149,7 @@ test('online a guest has their own goals back after a host who had tweaked them'
   });
   r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
   assert.equal(r.guest.config.missions.tugs.mass, 20);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   assert.equal(r.guest.config.missions.tugs.mass, 77);
 });
 

@@ -192,7 +192,7 @@ test('a spectator told that the seat is free joins again, with the same code', a
   goTo('/?join=QWRXYZ&notelemetry=1');
   host.send({ type: 'seat', free: true });
   host.deliver(); // already there as its session begins
-  game.connectOnline(link, SPECTATOR, 'QWRXYZ');
+  game.goingOnline.connect(link, SPECTATOR, 'QWRXYZ');
   await settle();
   assert.equal(status(p), 'Connecting to the host...');
   assert.deepEqual([game.lobby.joinCode, address()], ['QWRXYZ', '/?join=QWRXYZ&notelemetry=1']);
@@ -271,7 +271,7 @@ async function cancelled() {
     watcher = await knock();
   leaves(guest);
   assert.equal(p.shows('room-code'), true);
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   const stillOpen = !room.destroyed,
     late = await knock();
   return { p, room, watcher, late, stillOpen };
@@ -320,6 +320,6 @@ test('a second knock while the first has not opened takes the seat: the joiner w
 test('a host who leaves the room after a guest has gone is told once', async () => {
   const { p } = await guestLeft(),
     steps = stepsOf(p);
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   assert.deepEqual(steps, [['left', 'not-applicable']]);
 });
