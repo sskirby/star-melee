@@ -127,7 +127,7 @@ test('a player whose tab was away for a while tells the seconds of the match onc
   assert.ok(theirs > 0 && theirs <= played, `${theirs} of ${played}`);
 });
 
-/** The host's world came, and there this player's first ship never was: a rock has its id. */
+/** The host's world came, and the first ship that this player saw was never in it: an asteroid has its id. */
 function firstShipWasNever(g: FakeGame): void {
   const sent = JSON.parse(JSON.stringify(saveWorld(g.world!))),
     [ship] = sent.ships;

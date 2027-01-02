@@ -37,7 +37,7 @@ const NONE = 'not-applicable';
 /** One ship that flew in a fight. */
 interface Flown {
   ship: Ship;
-  /** What it is, which stays known here when `ship` is emptied for a world that the host sent. */
+  /** What it is. (Online, `ship` itself may be emptied by a world that the host sent, `loadWorld`.) */
   cfg: Ship['cfg'];
   seat: number;
   /** How many its seat had before it. */
@@ -198,9 +198,7 @@ class FightUsage {
     if (this.ended) return this.ended;
     const { world, number, about, tweaked } = this,
       { crew } = resultOf(world),
-      ships = [...this.flown]
-        .filter(([, { ship }]) => isStillShip(ship))
-        .map(([id, flown]) => this.shipRow(flown, this.crewLeftOf(id, flown, crew)));
+      ships = [...this.flown].map(([id, flown]) => this.shipRow(flown, this.crewLeftOf(id, flown, crew)));
     return (this.ended = {
       fight_number_in_match: number + 1,
       ...about,
@@ -240,9 +238,6 @@ class FightUsage {
     return this.world.ships[seat] === ship ? crew[seat] : ship.crew;
   }
 }
-
-/** Whether it is one yet: in a world that the host sent, its id may be that of a rock (`loadWorld`). Then the host never had this ship. */
-const isStillShip = ({ kind, crew }: Ship): boolean => kind === 'ship' && crew !== undefined;
 
 const shipIdOf = (cfg: Ship['cfg']): string => (cfg.flagship ? 'flagship' : reportedShip(cfg.id));
 
