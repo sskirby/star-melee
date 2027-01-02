@@ -20,7 +20,7 @@ Only the owner decides to rename one all the same, as with what is now a telepor
 | Write | For | Not |
 |---|---|---|
 | fight | From the first step to the result | battle, or match, which can be several fights |
-| match | What players start and get the result of (`MatchFlow`, `MatchUsage`): a whole run of the gauntlet, with all its fights, or in any other mode one fight. A campaign isn't one: each of its fights is | fight, for what goes on in the arena |
+| match | What players start and get the result of (`MatchFlow`, `MatchUsage`): a whole run of the gauntlet, with all its fights, or in any other mode one fight. A campaign isn't one: each of its fights is | fight, which is what goes on in the arena |
 | roll | To pick by chance (`rollByWeight`, `rollTeam`) | draw, which puts something on the screen. (One use of chance is a draw, as a noun: `modDraws`, `drawAttempts`) |
 
 ## The simulation (`src/sim/`)
